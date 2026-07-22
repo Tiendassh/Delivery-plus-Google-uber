@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { GoogleGenAI } from '@google/genai';
 
 interface Message {
   id: string;
@@ -110,8 +109,6 @@ const VendedorIAChat: React.FC = () => {
 
     try {
       // Armar historial compatible con Gemini
-      const apiKey = process.env.API_KEY || process.env.GEMINI_API_KEY;
-      const ai = new GoogleGenAI({ apiKey });
       const systemInstruction = `
         Eres el Vendedor Estrella de Delivery Plus en la ciudad de Posadas, Misiones, Argentina.
         Tu nombre depende del perfil activo: Carlos, Agustina o el Vendedor Bot (actúas según el perfil).
@@ -129,27 +126,20 @@ const VendedorIAChat: React.FC = () => {
         No hables como un robot ni des explicaciones enciclopédicas. Sé directo, entrador y vende con el corazón misionero.
       `;
 
-      // Formatear mensajes previos
-      const conversationHistory = messages.slice(-6).map(m => ({
-        role: m.sender === 'client' ? 'user' : 'model',
-        parts: [{ text: m.text }]
-      }));
-
-      conversationHistory.push({
-        role: 'user',
-        parts: [{ text: finalMsg }]
+      const response = await fetch('/api/gemini/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messages: [...messages.slice(-6), { sender: 'client', text: finalMsg }],
+          systemInstruction
+        })
       });
 
-      const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents: conversationHistory as any,
-        config: {
-          systemInstruction,
-          temperature: 0.8
-        }
-      });
-
-      const aiText = response.text || 'Che, no te escuché bien. ¿Me lo repetís, porfa?';
+      let aiText = 'Che, no te escuché bien. ¿Me lo repetís, porfa?';
+      if (response.ok) {
+        const data = await response.json();
+        aiText = data.text;
+      }
       
       const newAiMsgId = `ai-${Date.now()}`;
       const aiMsg: Message = {

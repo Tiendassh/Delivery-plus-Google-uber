@@ -23,26 +23,26 @@ const BrandingView: React.FC = () => {
       : `Modern social media marketing flyer for '${context}'. Instagram story layout, vibrant colors, clear space for text, high resolution, delivery concept.`;
 
     try {
-      const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash-image',
-        contents: { parts: [{ text: prompt }] },
-        // @ts-ignore
-        config: { imageConfig: { aspectRatio: type === 'LOGO' ? "1:1" : "9:16" } }
+      const response = await ai.models.generateImages({
+        model: 'imagen-3.0-generate-002',
+        prompt: prompt,
+        config: {
+          numberOfImages: 1,
+          aspectRatio: type === 'LOGO' ? "1:1" : "9:16",
+          outputMimeType: 'image/jpeg'
+        }
       });
 
-      let found = false;
-      if (response.candidates && response.candidates[0]?.content?.parts) {
-        for (const part of response.candidates[0].content.parts) {
-          if (part.inlineData) {
-            const url = `data:image/png;base64,${part.inlineData.data}`;
-            if (type === 'LOGO') setGeneratedLogo(url);
-            else setGeneratedFlyer(url);
-            found = true;
-            break;
-          }
-        }
+      if (response.generatedImages && response.generatedImages.length > 0) {
+        const imageObj = response.generatedImages[0].image;
+        if (!imageObj) throw new Error("No image data");
+        const b64 = imageObj.imageBytes;
+        const url = `data:image/jpeg;base64,${b64}`;
+        if (type === 'LOGO') setGeneratedLogo(url);
+        else setGeneratedFlyer(url);
+      } else {
+        throw new Error("No image part in response");
       }
-      if (!found) throw new Error("No image part in response");
     } catch (err) {
       console.error("Error IA Branding:", err);
       setError("Error en la generación. Verifica la cuota de la API o reintenta.");

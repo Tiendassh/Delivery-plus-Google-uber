@@ -91,7 +91,7 @@ app.post('/api/stores', (req, res) => {
 
 app.post('/api/gemini/chat', async (req, res) => {
   const { messages: currentMessages, systemInstruction } = req.body;
-  const apiKey = process.env.API_KEY || process.env.GEMINI_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY || process.env.API_KEY;
 
   if (!apiKey) {
     return res.status(400).json({ error: "La API Key de Gemini no está configurada en el servidor." });

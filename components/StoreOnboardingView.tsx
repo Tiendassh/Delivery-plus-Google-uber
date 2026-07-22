@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { GoogleGenAI } from "@google/genai";
 import { apiService } from '../services/apiService';
 import { notificationService } from '../services/notificationService';
 import { PlanComercio, ChatRoom } from '../types';
@@ -150,9 +149,6 @@ const StoreOnboardingView: React.FC = () => {
     notificationService.playAlert('info');
 
     try {
-      const apiKey = process.env.API_KEY || process.env.GEMINI_API_KEY;
-      const ai = new GoogleGenAI({ apiKey });
-
       const detailPrompt = selectedType === 'comercio' 
         ? `Consorcio: Razón Social "${form.razonSocial}", CUIT: "${form.cuit}", Correo verificado: ${emailVerified ? 'SÍ' : 'NO'}, Teléfono: "${form.telefono}", Rubro: "${form.categoria}".`
         : `Emprendedor unipersonal: Nombre "${form.emprendedorNombre}", DNI: "${form.dni}", Correo verificado: ${emailVerified ? 'SÍ' : 'NO'}, Teléfono: "${form.emprendedorTelefono}".`;
@@ -173,15 +169,22 @@ const StoreOnboardingView: React.FC = () => {
         Retorna ÚNICAMENTE la cadena JSON nítida, sin bloques de código formateados ni markdown adicional.
       `;
 
-      const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents: auditPrompt,
-        config: {
-          responseMimeType: 'application/json'
-        }
+      const response = await fetch('/api/gemini/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messages: [{ sender: 'user', text: auditPrompt }],
+          systemInstruction: 'Responde exclusivamente con un JSON válido según el esquema solicitado.'
+        })
       });
 
-      const cleanJson = response.text?.trim() || '{}';
+      if (!response.ok) throw new Error('Error en proxy Gemini');
+      const data = await response.json();
+      // Remover bloques de código si la IA los incluye accidentalmente
+      let cleanJson = data.text?.trim() || '{}';
+      if (cleanJson.startsWith('```json')) {
+        cleanJson = cleanJson.replace(/```json/g, '').replace(/```/g, '').trim();
+      }
       const parsed = JSON.parse(cleanJson);
       setAiAuditReport(parsed);
 

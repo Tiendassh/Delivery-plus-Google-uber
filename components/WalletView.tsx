@@ -19,7 +19,6 @@ import {
 } from 'lucide-react';
 import { notificationService } from '../services/notificationService';
 import { Transaccion } from '../types';
-import { GoogleGenAI } from "@google/genai";
 import { BrandWatermark } from './BrandComponents';
 
 type SubWalletType = 'delivery-plus' | 'repartidor' | 'comercio' | 'administrador';
@@ -63,22 +62,25 @@ const WalletView: React.FC = () => {
   // Loading initial transactions and triggering Gemini insight
   const fetchFinanceData = async () => {
     try {
-      const apiKey = process.env.API_KEY || process.env.GEMINI_API_KEY;
-      if (apiKey) {
-        const ai = new GoogleGenAI({ apiKey });
-        const summaryText = `
-          Analizá resumidamente los siguientes balances logísticos del Capítulo 3 del sistema Delivery Plus en Posadas:
-          - Billetera Rider: Disponible $${riderBalanceAvailable}, Pendiente $${riderBalancePending}
-          - Billetera Comercio: Disponible $${storeBalanceAvailable}, Gastos $${storeExpenses}
-          - Billetera Administrador: Comisiones totales $${adminCommissions}, Reservado en Escrow $${adminHeldFunds}
-          
-          Brindá en español un solo consejo financiero, directo y muy corto, en tono corporativo elegante y profesional. Máximo 25 palabras.
-        `;
-        const response = await ai.models.generateContent({
-          model: 'gemini-2.5-flash',
-          contents: { role: 'user', parts: [{ text: summaryText }] }
-        });
-        setIaAdvice(response.text?.trim() || "La liquidez actual es óptima. Mantener los sumarios de retención de comisiones activos.");
+      const summaryText = `
+        Analizá resumidamente los siguientes balances logísticos del Capítulo 3 del sistema Delivery Plus en Posadas:
+        - Billetera Rider: Disponible $${riderBalanceAvailable}, Pendiente $${riderBalancePending}
+        - Billetera Comercio: Disponible $${storeBalanceAvailable}, Gastos $${storeExpenses}
+        - Billetera Administrador: Comisiones totales $${adminCommissions}, Reservado en Escrow $${adminHeldFunds}
+        
+        Brindá en español un solo consejo financiero, directo y muy corto, en tono corporativo elegante y profesional. Máximo 25 palabras.
+      `;
+      const response = await fetch('/api/gemini/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messages: [{ sender: 'user', text: summaryText }],
+          systemInstruction: 'Actúa como analista financiero logístico de Delivery Plus.'
+        })
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setIaAdvice(data.text?.trim() || "La liquidez actual es óptima. Mantener los sumarios de retención de comisiones activos.");
       } else {
         setIaAdvice("Para optimizar comisiones, se recomienda mantener activos los filtros preventivos bancarios del Capítulo 3.");
       }
