@@ -280,6 +280,45 @@ app.post('/api/azure/tts', async (req, res) => {
     return res.status(500).json({ error: `Error con Azure: ${error.message || 'Desconocido'}` });
   }
 });
+// --- CHATTERBOX (HUGGINGFACE) TTS PROXY ---
+app.post('/api/chatterbox/tts', async (req, res) => {
+  try {
+    const { text, voiceProfile } = req.body;
+    if (!text) {
+      return res.status(400).json({ error: 'Se requiere el campo "text"' });
+    }
+
+    const { client } = await import('@gradio/client');
+    const appGradio = await client("ResembleAI/Chatterbox-Multilingual-TTS-V3");
+    
+    console.log(`[Chatterbox Proxy] Generando voz para texto: "${text.substring(0, 30)}..."`);
+    const result = await appGradio.predict("/generate_tts_audio", [
+      text,
+      null, // Reference Audio
+      "es", // Language
+      0.5, // Exaggeration
+      0.7, // Temperature
+      0, // Random seed
+      1, // CFG/Pace
+    ]);
+
+    if (result && result.data && result.data[0] && result.data[0].url) {
+      const audioUrl = result.data[0].url;
+      const audioRes = await fetch(audioUrl);
+      if (!audioRes.ok) throw new Error("No se pudo descargar el audio de Gradio");
+      const arrayBuffer = await audioRes.arrayBuffer();
+      const buffer = Buffer.from(arrayBuffer);
+      res.set('Content-Type', 'audio/wav');
+      return res.send(buffer);
+    } else {
+      throw new Error("Respuesta inválida de Gradio");
+    }
+  } catch (error) {
+    console.error('[Chatterbox Proxy Error]:', error);
+    return res.status(500).json({ error: `Error desde Chatterbox: ${error.message || 'Desconocido'}` });
+  }
+});
+
 app.post('/api/kokoro/tts', async (req, res) => {
   try {
     const { text, voiceProfile } = req.body;

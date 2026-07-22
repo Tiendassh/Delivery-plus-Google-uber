@@ -3,8 +3,32 @@ type VoiceProfile = 'valentina' | 'mateo' | 'agustina';
 export const voiceService = {
   async speak(text: string, voiceProfile: VoiceProfile = 'mateo'): Promise<void> {
     try {
-      // Intento primario: Kokoro-FastAPI (vía nuestro propio Proxy backend)
-      console.log(`[VoiceService] Intentando Kokoro local/remoto`);
+      // Intento primario: Chatterbox (HuggingFace)
+      console.log(`[VoiceService] Intentando Chatterbox TTS (Principal)`);
+      const chatterboxResponse = await fetch('/api/chatterbox/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+            text,
+            voiceProfile
+        })
+      });
+
+      if (chatterboxResponse.ok) {
+         console.log('[VoiceService] Chatterbox TTS Exitoso!');
+         await playBlob(await chatterboxResponse.blob());
+         return;
+      } else {
+         console.warn('[VoiceService] Chatterbox falló:', await chatterboxResponse.text());
+         throw new Error('Chatterbox TTS unavailable');
+      }
+    } catch (e) {
+      console.warn('[VoiceService] Fetch a Chatterbox falló:', (e as Error).message);
+    }
+
+    try {
+      // Fallback 1: Kokoro-FastAPI (vía nuestro propio Proxy backend)
+      console.log(`[VoiceService] Intentando Kokoro local/remoto (Fallback 1)`);
       const kokoroResponse = await fetch('/api/kokoro/tts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
